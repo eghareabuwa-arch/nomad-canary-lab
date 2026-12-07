@@ -1,0 +1,17 @@
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor settings
+.vscode/
+.idea/
+
+# Temporary files and logs
+*.log
+*.tmp
+.DS_Store
+__pycache__/

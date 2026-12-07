@@ -1,0 +1,10 @@
+
+FROM nginx:1.30.8-alpine-slim
+
+COPY app/index.html /usr/share/nginx/html/index.html
+COPY app/nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=10s --timeout=2s --retries=3 \
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/health || exit 1
