@@ -19,6 +19,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: Check deployment script
+        run: |
+          bash -n scripts/deploy-and-verify.sh
+          test -x scripts/deploy-and-verify.sh
+
       - name: Build Docker image
         run: docker build -t nomad-canary:ci -f app/Dockerfile .
 
