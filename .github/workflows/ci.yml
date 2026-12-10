@@ -23,6 +23,8 @@ jobs:
         run: |
           bash -n scripts/deploy-and-verify.sh
           test -x scripts/deploy-and-verify.sh
+      - name: Test deployment success and failure handling
+        run: bash tests/test-deploy-script.sh
 
       - name: Build Docker image
         run: docker build -t nomad-canary:ci -f app/Dockerfile .
