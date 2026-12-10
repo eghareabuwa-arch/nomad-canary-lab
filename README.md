@@ -158,3 +158,24 @@ See [Deployment and Automatic Rollback Runbook](docs/runbook.md) for detailed de
 ## Safety
 
 This project is a development laboratory. Do not expose the local Nomad API publicly or commit credentials and other secrets to GitHub.
+
+## Manual Rollback Experiment — 10 December 2026
+
+A healthy Version 2 image (`manual-v2`) was deployed
+through Nomad canary deployment and automatically promoted.
+
+Manual rollback was initiated with:
+
+`nomad job revert nomad-canary-demo 0`
+
+Results:
+- Rollback deployment: fd7d6b2f
+- Restored Nomad job version: 2
+- Restored application: Version 1 - Stable
+- Running allocation: b031bb5d
+- Deployment health: Healthy
+- Homepage verification: Version 1 - Stable
+- HTTP health verification: 200 OK
+- Task restarts: 0
+
+Manual rollback completed successfully.

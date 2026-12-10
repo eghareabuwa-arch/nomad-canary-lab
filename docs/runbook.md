@@ -171,7 +171,7 @@ Evidence is stored in `docs/screenshots/` and `docs/evidence/`.
 - [x] Deployment verification script returned a nonzero exit code on failure.
 - [x] Simulated deployment tests passed in GitHub Actions.
 - [ ] End-to-end Nomad deployment integrated into a secure CI runner.
-- [ ] Manual rollback procedure independently exercised.
+- [x] Manual rollback procedure independently exercised.
 - [ ] Final mentor review completed.
 
 ## 12. Safety Notes
@@ -181,3 +181,23 @@ This project is a development laboratory, not a production deployment.
 Do not commit credentials, Nomad snapshots or access tokens to GitHub. Do not expose the local Nomad API publicly.
 
 Any production deployment should use authenticated access, protected environments, appropriate infrastructure and reviewed deployment controls.
+## Manual Rollback Verification — 10 December 2026
+
+Command executed:
+
+`nomad job revert nomad-canary-demo 0`
+
+Nomad successfully restored the original stable
+application configuration as job version 2.
+
+Deployment ID: fd7d6b2f
+Allocation ID: b031bb5d
+
+Final verification:
+- Application Version 1 restored
+- Homepage displayed Version 1 - Stable
+- /health returned HTTP 200 OK
+- Deployment reported healthy
+- Zero task restarts
+
+Result: PASS
