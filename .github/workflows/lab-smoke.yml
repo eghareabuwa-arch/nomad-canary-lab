@@ -62,3 +62,16 @@ jobs:
           cat /tmp/consul.log
           cat /tmp/nomad.log
           exit 1
+
+      - name: Build stable NGINX image
+        run: |
+          docker build \
+            -f app/Dockerfile \
+            -t ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-stable \
+            .
+
+      - name: Deploy stable application to Nomad
+        run: |
+          bash scripts/deploy-and-verify.sh ci-stable
+          nomad job status nomad-canary-demo
+          nomad job allocs nomad-canary-demo
