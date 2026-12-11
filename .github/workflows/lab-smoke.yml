@@ -10,11 +10,14 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   lab-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      STABLE_TAG: ${{ github.ref == 'refs/heads/main' && github.sha || 'ci-stable' }}
 
     steps:
       - name: Checkout repository
@@ -67,15 +70,25 @@ jobs:
           exit 1
 
       - name: Build stable NGINX image
+        if: ${{ github.ref != 'refs/heads/main' }}
         run: |
           docker build \
             -f app/Dockerfile \
             -t ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-stable \
             .
 
+      - name: Pull published image from GHCR
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "ghcr.io/eghareabuwa-arch/nomad-canary-lab:${STABLE_TAG}"
+          docker tag "ghcr.io/eghareabuwa-arch/nomad-canary-lab:${STABLE_TAG}"             ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-stable
+
       - name: Deploy stable application to Nomad
         run: |
-          bash scripts/deploy-and-verify.sh ci-stable
+          bash scripts/deploy-and-verify.sh "$STABLE_TAG"
           nomad job status nomad-canary-demo
           nomad job allocs nomad-canary-demo
 
@@ -113,7 +126,7 @@ jobs:
           echo "Broken rollout failed as expected: exit $deploy_rc"
 
           # Wait for Nomad to restore the stable image and health.
-          expected="ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-stable"
+          expected="ghcr.io/eghareabuwa-arch/nomad-canary-lab:${STABLE_TAG}"
           recovered=false
 
           for i in $(seq 1 90); do
@@ -158,7 +171,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          expected="ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-stable"
+          expected="ghcr.io/eghareabuwa-arch/nomad-canary-lab:${STABLE_TAG}"
 
           for i in $(seq 1 90); do
             image=$(nomad job inspect -json nomad-canary-demo |
