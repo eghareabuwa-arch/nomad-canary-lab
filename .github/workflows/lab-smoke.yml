@@ -1,0 +1,199 @@
+name: Nomad Lab Smoke Test
+
+on:
+  workflow_call:
+    inputs:
+      expect_release_failure:
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  lab-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STABLE_TAG: ${{ github.ref == 'refs/heads/main' && github.sha || 'ci-stable' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Nomad and Consul
+        run: |
+          curl -fsSLo nomad.zip \
+            https://releases.hashicorp.com/nomad/2.0.5/nomad_2.0.5_linux_amd64.zip
+          sudo unzip -oq nomad.zip -d /usr/local/bin
+
+          curl -fsSLo consul.zip \
+            https://releases.hashicorp.com/consul/1.21.5/consul_1.21.5_linux_amd64.zip
+          sudo unzip -oq consul.zip -d /usr/local/bin
+
+          nomad version
+          consul version
+          docker info --format '{{.ServerVersion}}'
+
+      - name: Start isolated lab agents
+        run: |
+          cat > /tmp/nomad-ci.hcl <<'HCL'
+          client {
+            options = {
+              "fingerprint.denylist" = "env_aws,env_gce,env_azure,env_digitalocean"
+            }
+          }
+          HCL
+
+          consul agent -dev -client=127.0.0.1 \
+            > /tmp/consul.log 2>&1 &
+
+          nomad agent -dev -bind=127.0.0.1 \
+            -config=/tmp/nomad-ci.hcl \
+            > /tmp/nomad.log 2>&1 &
+
+          for i in $(seq 1 60); do
+            if consul members >/dev/null 2>&1 && \
+               nomad node status | grep -q ready; then
+              echo "Nomad and Consul lab is ready"
+              nomad node status
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Lab startup failed"
+          cat /tmp/consul.log
+          cat /tmp/nomad.log
+          exit 1
+
+      - name: Build initial stable image
+        run: |
+          docker build -f app/Dockerfile \
+            -t ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-stable .
+
+      - name: Deploy initial stable baseline
+        run: |
+          bash scripts/deploy-and-verify.sh ci-stable
+
+      - name: Pull published GHCR image
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
+          docker pull "ghcr.io/eghareabuwa-arch/nomad-canary-lab:${STABLE_TAG}"
+
+      - name: Deploy published image as canary
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          bash scripts/deploy-and-verify.sh "$STABLE_TAG"
+          nomad job status nomad-canary-demo
+          nomad job history nomad-canary-demo
+
+      - name: Build intentionally broken canary
+        run: |
+          docker build \
+            --build-arg BASE_IMAGE="ghcr.io/eghareabuwa-arch/nomad-canary-lab:${STABLE_TAG}" \
+            -t ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-broken \
+            -f - . <<'DOCKERFILE'
+          ARG BASE_IMAGE
+          FROM ${BASE_IMAGE}
+          COPY experiments/broken-health/nginx.conf /etc/nginx/conf.d/default.conf
+          DOCKERFILE
+
+      - name: Verify real automatic rollback
+        if: ${{ !inputs.expect_release_failure }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          start_time=$(date +%s)
+
+          # Failure is expected for this deliberately broken canary.
+          set +e
+          bash scripts/deploy-and-verify.sh ci-broken \
+            > /tmp/broken-deployment.log 2>&1
+          deploy_rc=$?
+          set -e
+
+          cat /tmp/broken-deployment.log
+
+          if [ "$deploy_rc" -eq 0 ]; then
+            echo "ERROR: Broken canary unexpectedly succeeded"
+            exit 1
+          fi
+
+          echo "Broken rollout failed as expected: exit $deploy_rc"
+
+          # Wait for Nomad to restore the stable image and health.
+          expected="ghcr.io/eghareabuwa-arch/nomad-canary-lab:${STABLE_TAG}"
+          recovered=false
+
+          for i in $(seq 1 90); do
+            image=$(nomad job inspect -json nomad-canary-demo \
+              | jq -r '.TaskGroups[0].Tasks[0].Config.image')
+
+            passing=$(curl -fsS --max-time 2 \
+              http://127.0.0.1:8500/v1/health/checks/nomad-canary-demo \
+              | jq '[.[] | select(.Status == "passing")] | length' \
+              || echo 0)
+
+            if [ "$image" = "$expected" ] && [ "$passing" -gt 0 ]; then
+              recovered=true
+              break
+            fi
+
+            sleep 2
+          done
+
+          nomad job history nomad-canary-demo
+          nomad job status nomad-canary-demo
+
+          if [ "$recovered" != true ]; then
+            echo "ERROR: Automatic rollback was not verified"
+            exit 1
+          fi
+
+          end_time=$(date +%s)
+          echo "PASS: Automatic rollback restored healthy Version 1"
+          echo "Elapsed time from bad deployment attempt: $((end_time-start_time)) seconds"
+
+      - name: Attempt broken release without masking failure
+        if: ${{ inputs.expect_release_failure }}
+        shell: bash
+        run: |
+          echo "Testing the CI failure gate"
+          bash scripts/deploy-and-verify.sh ci-broken
+
+      - name: Verify recovery after failed release
+        if: ${{ failure() && inputs.expect_release_failure }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          expected="ghcr.io/eghareabuwa-arch/nomad-canary-lab:${STABLE_TAG}"
+
+          for i in $(seq 1 90); do
+            image=$(nomad job inspect -json nomad-canary-demo |
+              jq -r '.TaskGroups[0].Tasks[0].Config.image')
+
+            passing=$(curl -fsS --max-time 2               http://127.0.0.1:8500/v1/health/checks/nomad-canary-demo |
+              jq '[.[] | select(.Status == "passing")] | length' ||
+              echo 0)
+
+            if [ "$image" = "$expected" ] && [ "$passing" -gt 0 ]; then
+              echo "PASS: Nomad restored the stable application"
+              nomad job history nomad-canary-demo
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          echo "ERROR: Recovery not verified"
+          nomad job status nomad-canary-demo
+          exit 1
