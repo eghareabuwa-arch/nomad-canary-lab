@@ -1,0 +1,54 @@
+name: Nomad Lab Smoke Test
+
+on:
+  push:
+    branches:
+      - feature/nomad-canary-deployment
+
+permissions:
+  contents: read
+
+jobs:
+  lab-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Nomad and Consul
+        run: |
+          curl -fsSLo nomad.zip \
+            https://releases.hashicorp.com/nomad/2.0.5/nomad_2.0.5_linux_amd64.zip
+          sudo unzip -oq nomad.zip -d /usr/local/bin
+
+          curl -fsSLo consul.zip \
+            https://releases.hashicorp.com/consul/1.21.5/consul_1.21.5_linux_amd64.zip
+          sudo unzip -oq consul.zip -d /usr/local/bin
+
+          nomad version
+          consul version
+          docker info --format '{{.ServerVersion}}'
+
+      - name: Start isolated lab agents
+        run: |
+          consul agent -dev -client=127.0.0.1 \
+            > /tmp/consul.log 2>&1 &
+
+          nomad agent -dev -bind=127.0.0.1 \
+            > /tmp/nomad.log 2>&1 &
+
+          for i in $(seq 1 45); do
+            if consul members >/dev/null 2>&1 && \
+               nomad node status | grep -q ready; then
+              echo "Nomad and Consul lab is ready"
+              nomad node status
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat /tmp/consul.log
+          cat /tmp/nomad.log
+          exit 1
