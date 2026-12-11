@@ -179,3 +179,26 @@ Results:
 - Task restarts: 0
 
 Manual rollback completed successfully.
+
+## One-Command Rollback Reproduction
+
+In a prepared local sandbox with Docker, Nomad,
+Consul, curl and jq available, run:
+
+`./scripts/reproduce-lab.sh`
+
+This builds a healthy application, deploys it, introduces
+a broken canary, and verifies automatic recovery.
+
+Verified on 11 December 2026:
+- Healthy baseline deployment: PASS
+- Deliberately broken canary: Rejected
+- Automatic rollback: PASS
+- Restored application: Healthy
+- End-to-end experiment duration: 325 seconds
+
+This timing includes failure detection and recovery
+verification. It is not the isolated rollback duration.
+
+The script uses a unique Nomad job ID to avoid
+replacing the existing demonstration service.
