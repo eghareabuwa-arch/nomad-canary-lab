@@ -201,3 +201,38 @@ Final verification:
 - Zero task restarts
 
 Result: PASS
+
+## CI/CD Rollback Verification — 11 December 2026
+
+An isolated GitHub Actions laboratory successfully
+built and deployed a healthy NGINX application using
+HashiCorp Nomad and Consul.
+
+A deliberately broken canary was then submitted.
+
+Results:
+- Healthy baseline deployment: PASS
+- Broken canary rejection: PASS
+- Automatic recovery verification: PASS
+- Restored job health: PASS
+- Failed-release CI exit status: 1
+- Recovery verification after failed release: PASS
+- Overall release-failure workflow: FAILED AS EXPECTED
+
+A separate automated rollback experiment recorded
+313 seconds from the initial bad deployment attempt
+to verified recovery. This includes failure detection
+and recovery verification, not only rollback execution.
+
+The automatic rollback and CI failure-reporting
+acceptance criteria have been demonstrated in
+the isolated GitHub Actions laboratory.
+
+Engineering review checklist:
+docs/nomad-update-review-checklist.md
+
+Remaining verification:
+- Record independently measured manual rollback duration.
+- Verify the complete main-branch image publishing and
+  deployment path after approved integration.
+- Confirm reproducible lab setup and mentor review.
