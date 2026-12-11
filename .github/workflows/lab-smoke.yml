@@ -33,13 +33,22 @@ jobs:
 
       - name: Start isolated lab agents
         run: |
+          cat > /tmp/nomad-ci.hcl <<'HCL'
+          client {
+            options = {
+              "fingerprint.denylist" = "env_aws,env_gce,env_azure,env_digitalocean"
+            }
+          }
+          HCL
+
           consul agent -dev -client=127.0.0.1 \
             > /tmp/consul.log 2>&1 &
 
           nomad agent -dev -bind=127.0.0.1 \
+            -config=/tmp/nomad-ci.hcl \
             > /tmp/nomad.log 2>&1 &
 
-          for i in $(seq 1 45); do
+          for i in $(seq 1 60); do
             if consul members >/dev/null 2>&1 && \
                nomad node status | grep -q ready; then
               echo "Nomad and Consul lab is ready"
@@ -49,6 +58,7 @@ jobs:
             sleep 2
           done
 
+          echo "Lab startup failed"
           cat /tmp/consul.log
           cat /tmp/nomad.log
           exit 1
