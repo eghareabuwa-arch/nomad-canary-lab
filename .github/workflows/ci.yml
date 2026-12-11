@@ -3,7 +3,7 @@ name: Nomad Canary Lab CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/nomad-canary-deployment]
   pull_request:
     branches: [main]
 
@@ -48,7 +48,7 @@ jobs:
   publish:
     name: Publish image to GHCR
     needs: test
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     permissions:
@@ -78,3 +78,19 @@ jobs:
           tags: |
             ghcr.io/eghareabuwa-arch/nomad-canary-lab:${{ github.sha }}
             ghcr.io/eghareabuwa-arch/nomad-canary-lab:latest
+
+  lab-on-feature:
+    name: Real Nomad lab test (feature)
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/nomad-canary-deployment'
+    uses: ./.github/workflows/lab-smoke.yml
+    permissions:
+      contents: read
+
+  lab-on-main:
+    name: Real Nomad lab test (main)
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/lab-smoke.yml
+    permissions:
+      contents: read

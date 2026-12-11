@@ -1,9 +1,7 @@
 name: Nomad Lab Smoke Test
 
 on:
-  push:
-    branches:
-      - feature/nomad-canary-deployment
+  workflow_call:
 
 permissions:
   contents: read
