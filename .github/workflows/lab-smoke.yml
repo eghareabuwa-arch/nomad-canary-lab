@@ -75,3 +75,68 @@ jobs:
           bash scripts/deploy-and-verify.sh ci-stable
           nomad job status nomad-canary-demo
           nomad job allocs nomad-canary-demo
+
+      - name: Build intentionally broken canary
+        run: |
+          docker build \
+            -t ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-broken \
+            -f - . <<'DOCKERFILE'
+          FROM ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-stable
+          COPY experiments/broken-health/nginx.conf /etc/nginx/conf.d/default.conf
+          DOCKERFILE
+
+      - name: Verify real automatic rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          start_time=$(date +%s)
+
+          # Failure is expected for this deliberately broken canary.
+          set +e
+          bash scripts/deploy-and-verify.sh ci-broken \
+            > /tmp/broken-deployment.log 2>&1
+          deploy_rc=$?
+          set -e
+
+          cat /tmp/broken-deployment.log
+
+          if [ "$deploy_rc" -eq 0 ]; then
+            echo "ERROR: Broken canary unexpectedly succeeded"
+            exit 1
+          fi
+
+          echo "Broken rollout failed as expected: exit $deploy_rc"
+
+          # Wait for Nomad to restore the stable image and health.
+          expected="ghcr.io/eghareabuwa-arch/nomad-canary-lab:ci-stable"
+          recovered=false
+
+          for i in $(seq 1 90); do
+            image=$(nomad job inspect -json nomad-canary-demo \
+              | jq -r '.TaskGroups[0].Tasks[0].Config.image')
+
+            passing=$(curl -fsS --max-time 2 \
+              http://127.0.0.1:8500/v1/health/checks/nomad-canary-demo \
+              | jq '[.[] | select(.Status == "passing")] | length' \
+              || echo 0)
+
+            if [ "$image" = "$expected" ] && [ "$passing" -gt 0 ]; then
+              recovered=true
+              break
+            fi
+
+            sleep 2
+          done
+
+          nomad job history nomad-canary-demo
+          nomad job status nomad-canary-demo
+
+          if [ "$recovered" != true ]; then
+            echo "ERROR: Automatic rollback was not verified"
+            exit 1
+          fi
+
+          end_time=$(date +%s)
+          echo "PASS: Automatic rollback restored healthy Version 1"
+          echo "Elapsed time from bad deployment attempt: $((end_time-start_time)) seconds"
