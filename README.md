@@ -133,7 +133,7 @@ The workflow automatically:
 
 The automated tests passed in GitHub Actions on December 10, 2026.
 
-**Important limitation:** GitHub Actions currently tests deployment behaviour using simulated Nomad responses. It does not directly deploy to the Nomad server running inside local WSL. Real automatic rollback was separately verified in the local Nomad environment.
+**Current CI/CD status:** GitHub Actions includes simulated deployment-script tests and real Nomad deployment and automatic rollback tests on an isolated GitHub-hosted runner. These tests do not connect to the local WSL Nomad server. The complete main-branch GHCR publishing and deployment path remains to be verified.
 
 ## Evidence
 
@@ -151,8 +151,8 @@ See [Deployment and Automatic Rollback Runbook](docs/runbook.md) for detailed de
 
 ## Remaining Work
 
-- Integrate a real Nomad deployment stage using a secure CI environment.
-- Independently exercise the manual rollback procedure.
+- Verify the main-branch GHCR publishing and canary deployment after approved integration.
+- Record a separate manual rollback duration; the rollback was successfully demonstrated on 10 December 2026, but its duration was not measured.
 - Complete the final mentor review.
 
 ## Safety

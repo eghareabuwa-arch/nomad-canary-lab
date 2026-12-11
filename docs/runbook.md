@@ -156,7 +156,7 @@ The workflow:
 
 The automated deployment-script tests passed in GitHub Actions on December 10, 2026.
 
-**Limitation:** The GitHub Actions tests use a simulated Nomad command. They do not directly deploy to the real Nomad server running on the local WSL computer. Real Nomad rollback behaviour was tested separately in the local laboratory.
+**CI/CD verification:** GitHub Actions now runs real Nomad deployment, automatic rollback and failed-release detection tests in an isolated GitHub-hosted laboratory. Simulated deployment-script tests are retained. The GitHub-hosted environment is separate from the local WSL Nomad server. Main-branch published-image deployment remains unverified.
 
 ## 11. Evidence and Acceptance Checklist
 
@@ -170,7 +170,8 @@ Evidence is stored in `docs/screenshots/` and `docs/evidence/`.
 - [x] Stable Docker image configuration restored.
 - [x] Deployment verification script returned a nonzero exit code on failure.
 - [x] Simulated deployment tests passed in GitHub Actions.
-- [ ] End-to-end Nomad deployment integrated into a secure CI runner.
+- [x] Real Nomad deployment and automatic rollback verified on an isolated GitHub-hosted runner.
+- [ ] Published GHCR image deployment on `main` verified after approved integration.
 - [x] Manual rollback procedure independently exercised.
 - [ ] Final mentor review completed.
 
