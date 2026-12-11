@@ -95,3 +95,4 @@ jobs:
     uses: ./.github/workflows/lab-smoke.yml
     permissions:
       contents: read
+      packages: read
