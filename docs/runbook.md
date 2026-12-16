@@ -319,3 +319,46 @@ manual revert command and its successful completion.
 - Test deployment to this VM on a push to main.
 - Save the successful and failed-release run links.
 - Submit the final evidence for supervisor review.
+
+## Final GitHub Actions Evidence — 16 December 2026
+
+### Successful deployment
+
+GitHub Actions run #30 passed after I merged PR #1
+into main.
+
+Run link:
+https://github.com/eghareabuwa-arch/nomad-canary-lab/actions/runs/49798299740
+
+The workflow built the application, published the
+SHA-tagged image, tested the Nomad deployment and
+deployed it to my Ubuntu VM.
+
+The self-hosted deployment reported:
+- Job version: 5
+- Healthy NGINX instances: 2/2
+- Passing Consul checks: 2
+- Deployment status: successful
+
+### Failed-release evidence
+
+An earlier isolated GitHub Actions lab test
+reported a failed release correctly.
+
+Run link:
+https://github.com/eghareabuwa-arch/nomad-canary-lab/actions/runs/48785733413
+
+The broken release returned exit code 1. A separate
+recovery check confirmed that Nomad restored the
+stable application.
+
+This red run was an isolated lab test. It was not
+a failed deployment on my self-hosted Ubuntu VM.
+
+### Final review
+
+The main-branch deployment worked on my Ubuntu VM.
+Both rollback methods were tested separately.
+
+Supervisor: Nyoman
+Final supervisor review: Pending
