@@ -202,3 +202,40 @@ verification. It is not the isolated rollback duration.
 
 The script uses a unique Nomad job ID to avoid
 replacing the existing demonstration service.
+
+## GitHub Actions Deployment Results
+
+I completed the deployment tests on 16 December 2026.
+
+### Successful deployment to my Ubuntu VM
+
+[Green GitHub Actions run](https://github.com/eghareabuwa-arch/nomad-canary-lab/actions/runs/49798299740)
+
+After merging PR #1, GitHub Actions built and published
+the SHA-tagged image and deployed it to my Ubuntu VM
+through the self-hosted runner.
+
+Result:
+- Deployment successful
+- Nomad job version 5
+- Two healthy NGINX instances
+- Two passing Consul checks
+
+### Failed-release test
+
+[Red GitHub Actions run](https://github.com/eghareabuwa-arch/nomad-canary-lab/actions/runs/48785733413)
+
+This earlier test ran in an isolated GitHub Actions lab.
+The faulty release returned exit code 1, and the
+recovery check confirmed that Nomad restored the
+stable application.
+
+### Recovery times measured on my VM
+
+- Automatic rollback: 312 seconds overall
+- Manual revert: 13 seconds after issuing the command
+
+The automatic measurement includes failure detection.
+The manual measurement covers the revert operation.
+
+See [the runbook](docs/runbook.md) for the test details.

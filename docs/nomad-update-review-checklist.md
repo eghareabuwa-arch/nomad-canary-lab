@@ -100,8 +100,9 @@ Reviewer: Self-review; supervisor approval pending
   The earlier isolated GitHub Actions failure test also
   returned a nonzero status as expected.
 
-- [ ] Real deployment on push to main verified.
-  This still requires the self-hosted runner and run links.
+- [x] Real deployment on push to main verified.
+  GitHub Actions run #30 deployed the SHA-tagged image
+  to my Ubuntu VM. Two instances passed their checks.
 
 ## 4. Recovery Readiness
 
@@ -158,9 +159,9 @@ the stable job. I also tested a manual revert, which
 completed in 13 seconds.
 
 Required actions:
-Set up the self-hosted GitHub runner, test deployment
-on push to main, save the green and failed-release run
-links, and complete the supervisor review.
+The runner and main-branch deployment are working.
+The green and red workflow links have been recorded.
+I still need Nyoman's final review and approval.
 
 Reviewer approval: Pending supervisor review.
 
