@@ -1,0 +1,15 @@
+name: Nomad Release Failure Gate Proof
+
+on:
+  push:
+    branches:
+      - test/nomad-failure-gate
+
+permissions:
+  contents: read
+
+jobs:
+  release-failure:
+    uses: ./.github/workflows/lab-smoke.yml
+    with:
+      expect_release_failure: true

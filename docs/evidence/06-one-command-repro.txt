@@ -1,0 +1,40 @@
+ID            = nomad-canary-repro-1797000982-44893
+Name          = nomad-canary-repro-1797000982-44893
+Submit Date   = 2026-12-11T15:56:27+01:00
+Type          = service
+Priority      = 50
+Datacenters   = dc1
+Namespace     = default
+Node Pool     = default
+Status        = running
+Periodic      = false
+Parameterized = false
+
+Summary
+Task Group  Queued  Starting  Running  Failed  Complete  Lost  Unknown
+nginx       0       0         1        0       1         0     0
+
+Latest Deployment
+ID          = 2fc6fa27
+Status      = successful
+Description = Deployment completed successfully
+
+Deployed
+Task Group  Auto Revert  Desired  Placed  Healthy  Unhealthy  Progress Deadline
+nginx       true         1        1       1        0          2026-12-11T16:07:13+01:00
+
+Allocations
+ID        Node ID   Task Group  Version  Desired  Status    Created     Modified
+bb1a28e6  e79af4c9  nginx       1        stop     complete  10m54s ago  5m35s ago
+e067e076  e79af4c9  nginx       2        run      running   11m17s ago  5m30s ago
+Version     = 2
+Stable      = true
+Submit Date = 2026-12-11T15:56:27+01:00
+
+Version     = 1
+Stable      = false
+Submit Date = 2026-12-11T15:56:50+01:00
+
+Version     = 0
+Stable      = true
+Submit Date = 2026-12-11T15:56:27+01:00
