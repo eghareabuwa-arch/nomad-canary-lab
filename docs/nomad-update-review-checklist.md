@@ -1,73 +1,176 @@
 # Nomad Job Update and Rollback Review Checklist
 
-Purpose: Help engineers assess the safety of Nomad
-deployments before applying changes.
-
-Job ID:
-Environment:
-Reviewer:
-Review date:
+Job ID: nomad-canary-demo
+Environment: Ubuntu VM (Nomad-DevOps-Lab)
+Review date: 15 December 2026
+Reviewer: Self-review; supervisor approval pending
 
 ## 1. Update Strategy
 
-- [ ] Job and task-group update settings inspected.
-- [ ] Effective settings and inheritance confirmed.
-- [ ] `canary` count is appropriate for the service.
-- [ ] `max_parallel` limits replacement risk.
-- [ ] `auto_revert = true` where automatic recovery is required.
-- [ ] `auto_promote` behaviour is understood and approved.
-- [ ] A previously healthy stable job version exists.
+- [x] count = 2
+  Reason: I used two instances so the old application would
+  remain available while I tested a new version.
+
+- [x] canary = 1
+  Reason: I wanted to test one new instance first, rather
+  than change both running instances at once.
+
+- [x] max_parallel = 1
+  Reason: I wanted Nomad to update only one existing
+  instance at a time after the canary passed.
+
+- [x] auto_revert = true
+  Reason: If the deployment failed, Nomad would return
+  to the last working job configuration.
+
+- [x] auto_promote = true
+  Reason: I wanted Nomad to continue the rollout
+  automatically if the canary passed its health checks.
+
+- [x] Update settings reviewed.
+  The update block is defined in the nginx task group.
+  The manual test used a temporary file with
+  auto_revert = false. The main job file was not changed.
+
+- [x] A stable job version was available.
+  Version 2 was used for the manual revert test.
 
 ## 2. Health Checks and Deadlines
 
-- [ ] `health_check = "checks"` where service checks are required.
-- [ ] Consul service registration is configured correctly.
-- [ ] HTTP health endpoint returns success when healthy.
-- [ ] Health checks fail when application behaviour is broken.
-- [ ] `min_healthy_time` allows adequate observation.
-- [ ] `healthy_deadline` is appropriate for startup time.
-- [ ] `progress_deadline` allows adequate rollout progress.
-- [ ] Failure thresholds and check intervals are reviewed.
+- [x] health_check = "checks"
+  Reason: A container can be running but still have a
+  problem. I wanted Nomad to check the application's
+  health before accepting the new version.
+
+- [x] Consul service registration configured.
+  Service name: nomad-canary-demo
+  Reason: Consul checks whether the application is healthy.
+
+- [x] HTTP health check configured.
+  Path: /health
+  Interval: 10s
+  Timeout: 2s
+  Reason: I wanted regular checks without waiting too long.
+
+- [x] Healthy and faulty responses tested.
+  Healthy application: HTTP 200
+  Faulty application: HTTP 503
+  The faulty version did not pass the health check.
+
+- [x] min_healthy_time = 10s
+  Reason: I wanted the new instance to remain healthy for
+  a short period before Nomad accepted it.
+
+- [x] healthy_deadline = 2m
+  Reason: I allowed two minutes for an instance to
+  become healthy after starting.
+
+- [x] progress_deadline = 5m
+  Reason: I did not want Nomad to wait indefinitely
+  when the deployment was not making progress.
 
 ## 3. Deployment Safety
 
-- [ ] Job specification validates successfully.
-- [ ] `nomad job plan` reviewed before deployment.
-- [ ] Image tag or digest identifies the intended release.
-- [ ] Resources are sufficient for additional canary allocations.
-- [ ] Existing healthy allocations are preserved during canary testing.
-- [ ] Deployment is monitored until a terminal outcome.
-- [ ] Failed rollout produces a nonzero CI exit status.
+- [x] Nomad job validation passed.
+
+- [x] nomad job plan reviewed.
+  Result: 1 canary, 2 existing instances unchanged.
+
+- [x] Stable Docker image used a Git commit SHA tag.
+  Tag: 1916bc929a4ad902310a78d3be1ba540cff9b12d
+  Reason: I wanted to identify the exact release I deployed.
+  The broken-v2 local tag was used only for the lab test.
+
+- [x] Resources checked before deployment.
+  CPU per instance: 100 MHz
+  Memory per instance: 64 MiB
+  The VM had enough scheduled capacity for the canary.
+
+- [x] Existing healthy allocations stayed running.
+  Allocation IDs:
+  0ef4e225
+  b412272e
+
+- [x] Deployment results checked.
+  The faulty canary failed.
+  The stable application remained running.
+
+- [x] Deployment verification script tested.
+  All five local script tests passed.
+  The earlier isolated GitHub Actions failure test also
+  returned a nonzero status as expected.
+
+- [ ] Real deployment on push to main verified.
+  This still requires the self-hosted runner and run links.
 
 ## 4. Recovery Readiness
 
-- [ ] Automatic rollback tested in a sandbox.
-- [ ] Stable application verified after recovery.
-- [ ] Manual `nomad job revert` procedure documented.
-- [ ] Recovery duration recorded.
-- [ ] Deployment and allocation events retained as evidence.
-- [ ] Escalation procedure and responsible engineer identified.
+- [x] Automatic rollback tested.
+
+  Test date: 15 December 2026
+  Failed deployment: bf994137
+  Recovery deployment: 89e23805
+
+  Faulty deployment started: 14:07:25 UTC
+  Deployment failed: 14:12:25 UTC
+  Recovery completed: 14:12:37 UTC
+
+  Failure detection: 300 seconds
+  Recovery after failure: 12 seconds
+  Total observed time: 312 seconds
+
+- [x] Manual revert tested.
+
+  Test date: 15 December 2026
+  Faulty job version: 3
+  Stable version selected: 2
+  Command: nomad job revert nomad-canary-demo 2
+  Recovery deployment: 828e5eb6
+  New job version: 4
+
+  Manual revert started: 15:16:59 UTC
+  Deployment successful: 15:17:12 UTC
+  Manual revert time: 13 seconds
+
+  This measures the time after I issued the revert
+  command, not the earlier failure detection period.
+
+- [x] Stable application checked after recovery.
+  Two instances running, two healthy, zero unhealthy.
+
+- [x] Manual recovery command documented and tested.
+
+- [ ] Deployment screenshots and run links added to
+  the final submission.
+
+- [ ] Supervisor review completed.
 
 ## 5. Review Decision
 
 - [ ] Approved
-- [ ] Changes required
-- [ ] Not applicable (reason documented)
+- [x] Changes required
+- [ ] Not applicable
 
 Findings:
+The two-instance deployment worked. The broken canary
+failed its health checks, and automatic rollback restored
+the stable job. I also tested a manual revert, which
+completed in 13 seconds.
+
 Required actions:
-Reviewer approval:
+Set up the self-hosted GitHub runner, test deployment
+on push to main, save the green and failed-release run
+links, and complete the supervisor review.
 
-## Useful Inspection Commands
+Reviewer approval: Pending supervisor review.
 
-nomad job status JOB_ID
-nomad job history JOB_ID
-nomad job inspect -json JOB_ID
-nomad deployment status DEPLOYMENT_ID
-nomad alloc status ALLOCATION_ID
+## Useful Commands
 
-Replace placeholders with actual identifiers.
+nomad job status nomad-canary-demo
+nomad job deployments nomad-canary-demo
+nomad job allocs nomad-canary-demo
+nomad job history nomad-canary-demo
+nomad job revert nomad-canary-demo VERSION
 
-Production changes must be reviewed and applied by
-authorised engineers. This checklist does not itself
-approve a deployment.
+This is a development lab checklist, not production
+deployment approval.

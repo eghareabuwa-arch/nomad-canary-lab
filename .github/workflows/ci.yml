@@ -77,7 +77,6 @@ jobs:
           push: true
           tags: |
             ghcr.io/eghareabuwa-arch/nomad-canary-lab:${{ github.sha }}
-            ghcr.io/eghareabuwa-arch/nomad-canary-lab:latest
 
   lab-on-feature:
     name: Real Nomad lab test (feature)
@@ -96,3 +95,45 @@ jobs:
     permissions:
       contents: read
       packages: read
+
+  deploy-to-nomad:
+    name: Deploy SHA to self-hosted Nomad lab
+    needs: [publish, lab-on-main]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, nomad-lab]
+    environment: nomad-lab
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+
+    concurrency:
+      group: nomad-lab-main-deployment
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Check local Nomad and Consul
+        shell: bash
+        run: |
+          set -euo pipefail
+          nomad node status -json |
+            jq -e 'any(.[]; .Status == "ready")'
+          curl -fsS http://127.0.0.1:8500/v1/status/leader
+          bash -n scripts/deploy-and-verify.sh
+
+      - name: Deploy the published commit SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          bash scripts/deploy-and-verify.sh "$GITHUB_SHA"
+
+      - name: Record final Nomad state
+        if: always()
+        shell: bash
+        run: |
+          nomad job status nomad-canary-demo || true
+          nomad job history nomad-canary-demo || true

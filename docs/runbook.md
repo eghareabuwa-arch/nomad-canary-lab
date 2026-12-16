@@ -4,7 +4,7 @@
 
 This runbook explains how to deploy the NGINX demonstration application using HashiCorp Nomad, monitor its health through Consul, and verify automatic rollback when a faulty canary deployment fails.
 
-The project was developed in an isolated Ubuntu WSL laboratory environment.
+I first tested this project in WSL Ubuntu. On 15 December 2026, I repeated the deployment and rollback tests on a separate Ubuntu Server VM in Hyper-V.
 
 ## 2. Tools Used
 
@@ -32,7 +32,7 @@ Useful commands:
 - `consul members`
 - `nomad job status`
 
-**Note:** This laboratory uses Nomad development mode. Its cluster state may be lost when the agent restarts. Job configurations must therefore remain saved in Git.
+**Note:** The current VM runs Nomad and Consul as systemd services, with persistent data stored under `/var/lib/nomad` and `/var/lib/consul`. The earlier WSL lab used Nomad development mode.
 
 ## 4. Deploy the Stable Application
 
@@ -42,7 +42,7 @@ The Nomad job specification is located at:
 
 Validate the configuration:
 
-`nomad job validate nomad/canary.nomad.hcl`
+`nomad job validate -var="image_tag=1916bc929a4ad902310a78d3be1ba540cff9b12d" nomad/canary.nomad.hcl`
 
 Preview the deployment:
 
@@ -56,7 +56,7 @@ Confirm the job is running:
 
 `nomad job status nomad-canary-demo`
 
-The deployment should report one healthy allocation.
+The current job uses two NGINX instances, so I expect two healthy allocations.
 
 ## 5. Verify Application Health
 
@@ -95,13 +95,7 @@ Build the faulty image:
 
 `docker build -t nomad-canary:broken-v2 -f experiments/broken-health/Dockerfile .`
 
-Tag the image for the local Nomad lab:
-
-`docker tag nomad-canary:broken-v2 ghcr.io/eghareabuwa-arch/nomad-canary-lab:broken-v2`
-
-Deploy and verify:
-
-`./scripts/deploy-and-verify.sh broken-v2`
+For the failure test on the VM, I used a temporary Nomad job file pointing to `nomad-canary:broken-v2`. I checked the plan before running it. I did not change the main job file, which uses a Git commit SHA for the Docker image.
 
 The faulty deployment should fail its health checks. Nomad should reject the canary and automatically revert to the stable job configuration.
 
@@ -232,8 +226,96 @@ the isolated GitHub Actions laboratory.
 Engineering review checklist:
 docs/nomad-update-review-checklist.md
 
-Remaining verification:
-- Record independently measured manual rollback duration.
+As of 11 December, remaining verification included:
+- Record manual rollback duration (completed on 15 December: 13 seconds).
 - Verify the complete main-branch image publishing and
   deployment path after approved integration.
 - Confirm reproducible lab setup and mentor review.
+
+
+## Hyper-V VM Rollback Tests — 15 December 2026
+
+I repeated the tests on my Ubuntu Server VM. Docker,
+Nomad and Consul were running as services.
+
+The stable deployment used two NGINX instances and
+the image tag:
+
+`1916bc929a4ad902310a78d3be1ba540cff9b12d`
+
+Both instances passed their health checks.
+
+### Automatic rollback
+
+I tested a faulty image that returned HTTP 503
+from `/health`.
+
+- Failed deployment: `bf994137`
+- Recovery deployment: `89e23805`
+- Faulty deployment started: 14:07:25 UTC
+- Failure recorded: 14:12:25 UTC
+- Recovery completed: 14:12:37 UTC
+
+The deployment failed after the five-minute progress
+deadline. Nomad then restored the stable job.
+
+Total observed time: 312 seconds.
+Time from recorded failure to recovery: 12 seconds.
+
+The two original NGINX instances remained running.
+
+### Manual revert
+
+For the manual test, I used a temporary job file
+with `auto_revert = false`.
+
+The faulty deployment was job version 3. After it
+failed, I manually reverted to stable version 2.
+
+Command used:
+
+`nomad job revert nomad-canary-demo 2`
+
+- Recovery deployment: `828e5eb6`
+- New job version: 4
+- Manual revert started: 15:16:59 UTC
+- Deployment successful: 15:17:12 UTC
+- Measured manual revert time: 13 seconds
+
+This 13-second measurement starts when I issued
+the manual command. It does not include the time
+spent waiting for the faulty deployment to fail.
+
+After the revert, Nomad reported two healthy
+instances and zero unhealthy instances.
+
+### What I learned
+
+I used `auto_revert = true` in the main job because
+I wanted Nomad to restore the last working version
+if an update failed.
+
+I used `health_check = "checks"` because a container
+can be running even when the application is unhealthy.
+
+I kept two stable instances so the application
+could remain available while Nomad tested the canary.
+
+### Comparison with the earlier test
+
+The GitHub Actions lab previously recorded 313 seconds
+for an automatic rollback test.
+
+The new VM recorded 312 seconds from the start of
+the faulty deployment to successful recovery.
+
+Both include the failure-detection period. The
+13-second manual measurement covers only the
+manual revert command and its successful completion.
+
+### Remaining work
+
+- Set up the self-hosted GitHub Actions runner.
+- Test deployment to this VM on a push to main.
+- Save the successful and failed-release run links.
+- Submit the final evidence for supervisor review.

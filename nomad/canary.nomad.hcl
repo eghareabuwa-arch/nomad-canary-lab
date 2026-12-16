@@ -1,7 +1,6 @@
 
 variable "image_tag" {
   type    = string
-  default = "latest"
 }
 
 job "nomad-canary-demo" {
@@ -9,7 +8,7 @@ job "nomad-canary-demo" {
   type        = "service"
 
   group "nginx" {
-  count = 1
+  count = 2
 
   shutdown_delay = "5s"
 
