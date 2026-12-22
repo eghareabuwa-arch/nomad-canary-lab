@@ -27,8 +27,8 @@ job "nomad-canary-demo" {
       auto_revert      = true
       health_check     = "checks"
       min_healthy_time = "10s"
-      healthy_deadline = "2m"
-      progress_deadline = "5m"
+      healthy_deadline = "45s"
+      progress_deadline = "2m"
     }
 
     # Register the service with Consul
@@ -41,7 +41,7 @@ job "nomad-canary-demo" {
         name     = "nginx-health"
         type     = "http"
         path     = "/health"
-        interval = "10s"
+        interval = "5s"
         timeout  = "2s"
       }
     }

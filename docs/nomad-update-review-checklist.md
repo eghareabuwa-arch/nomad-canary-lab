@@ -2,7 +2,7 @@
 
 Job ID: nomad-canary-demo
 Environment: Ubuntu VM (Nomad-DevOps-Lab)
-Review date: 15 December 2026
+Review date: 22 December 2026
 Reviewer: Self-review; supervisor approval pending
 
 ## 1. Update Strategy
@@ -48,9 +48,10 @@ Reviewer: Self-review; supervisor approval pending
 
 - [x] HTTP health check configured.
   Path: /health
-  Interval: 10s
+  Interval: 5s
   Timeout: 2s
-  Reason: I wanted regular checks without waiting too long.
+  Reason: I reduced the interval from 10 seconds to 5 seconds
+  so that application health is checked more frequently.
 
 - [x] Healthy and faulty responses tested.
   Healthy application: HTTP 200
@@ -61,13 +62,13 @@ Reviewer: Self-review; supervisor approval pending
   Reason: I wanted the new instance to remain healthy for
   a short period before Nomad accepted it.
 
-- [x] healthy_deadline = 2m
-  Reason: I allowed two minutes for an instance to
-  become healthy after starting.
+- [x] healthy_deadline = 45s
+  Reason: I reduced the deadline from two minutes to
+  45 seconds to identify unhealthy allocations sooner.
 
-- [x] progress_deadline = 5m
-  Reason: I did not want Nomad to wait indefinitely
-  when the deployment was not making progress.
+- [x] progress_deadline = 2m
+  Reason: I reduced the deadline from five minutes to
+  two minutes so Nomad can fail a stalled deployment sooner.
 
 ## 3. Deployment Safety
 
@@ -146,7 +147,41 @@ Reviewer: Self-review; supervisor approval pending
 
 - [ ] Supervisor review completed.
 
-## 5. Review Decision
+## 5. Updated Rollback Test - 22 December 2026
+
+- [x] Updated configuration validated and deployed.
+- [x] Both existing allocations were healthy before testing.
+- [x] Invalid image tag used to simulate a failed deployment.
+- [x] Automatic rollback completed without manual intervention.
+- [x] Original image restored.
+- [x] Recovery job version confirmed stable.
+
+Failed deployment: 1880d6ea
+Recovery deployment: 5de4227c
+
+Stable version before test: 7
+Failed version: 8
+Recovered version: 9
+
+Deployment started: 12:29:35 UTC
+Failure detected: 12:31:35 UTC
+Recovery completed: 12:31:47 UTC
+
+Failure detection: 120 seconds
+Recovery after failure: 12 seconds
+Total observed recovery time: 132 seconds
+
+Original allocation IDs: b053adf1 and f7e6c208
+Final health: 2 healthy, 0 unhealthy
+
+The previous five-minute failure detection time was
+reduced to two minutes. Nomad automatically restored
+the stable configuration.
+
+This test used an invalid image tag. Continuous HTTP
+availability during the failure was not measured.
+
+## 6. Review Decision
 
 - [ ] Approved
 - [x] Changes required
