@@ -65,7 +65,7 @@ The Nomad client should report `ready`.
 Validate the Nomad job:
 
 ```bash
-nomad job validate nomad/canary.nomad.hcl
+nomad job validate -var="image_tag=be537d5c6fe8eafc5bd294b4d9c9aefcecc0658a" nomad/canary.nomad.hcl
 ```
 
 Deploy the stable Docker image:
@@ -133,7 +133,7 @@ The workflow automatically:
 
 The automated tests passed in GitHub Actions on December 10, 2026.
 
-**Current CI/CD status:** GitHub Actions includes simulated deployment-script tests and real Nomad deployment and automatic rollback tests on an isolated GitHub-hosted runner. These tests do not connect to the local WSL Nomad server. The complete main-branch GHCR publishing and deployment path remains to be verified.
+**Current CI/CD status:** GitHub Actions includes simulated deployment-script tests and real Nomad deployment and automatic rollback tests on an isolated GitHub-hosted runner. These tests do not connect to the local WSL Nomad server. Main-branch GHCR publishing and deployment were verified on my Ubuntu VM on 16 December 2026.
 
 ## Evidence
 
@@ -151,8 +151,8 @@ See [Deployment and Automatic Rollback Runbook](docs/runbook.md) for detailed de
 
 ## Remaining Work
 
-- Verify the main-branch GHCR publishing and canary deployment after approved integration.
-- Record a separate manual rollback duration; the rollback was successfully demonstrated on 10 December 2026, but its duration was not measured.
+- Main-branch GHCR publishing and deployment: completed.
+- Manual rollback duration measured on 15 December 2026: 13 seconds.
 - Complete the final mentor review.
 
 ## Safety
@@ -239,3 +239,30 @@ The automatic measurement includes failure detection.
 The manual measurement covers the revert operation.
 
 See [the runbook](docs/runbook.md) for the test details.
+
+
+## Updated Deployment Settings - 22 December 2026
+
+Following supervisor feedback, I made these changes:
+
+| Setting | Previous | Updated |
+|---|---|---|
+| Health check interval | 10s | 5s |
+| Healthy deadline | 2m | 45s |
+| Progress deadline | 5m | 2m |
+
+I tested the updated configuration using an invalid
+Docker image tag. Nomad failed the deployment after
+120 seconds and completed automatic recovery 12
+seconds later.
+
+- Failed deployment: `1880d6ea`
+- Recovery deployment: `5de4227c`
+- Total observed recovery time: 132 seconds
+- Final job version: 9 (stable)
+- Healthy allocations: 2/2
+- Manual intervention: None
+
+The original SHA-tagged image was restored successfully.
+Continuous HTTP availability during the failure was
+not measured.

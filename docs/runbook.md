@@ -81,7 +81,11 @@ The Nomad job uses the following update settings:
 - `auto_promote = true`: Automatically promotes a healthy canary.
 - `auto_revert = true`: Reverts to the last stable job specification when a deployment fails.
 - `health_check = "checks"`: Uses configured health checks to evaluate deployment health.
-- `progress_deadline = "5m"`: Sets the maximum time allowed for deployment progress.
+- `min_healthy_time = "10s"`: Requires an allocation to remain healthy before it is accepted.
+- `healthy_deadline = "45s"`: Gives a new allocation time to become healthy.
+- `progress_deadline = "2m"`: Fails the deployment if it does not make progress within two minutes.
+- HTTP health check interval: 5s.
+- HTTP health check timeout: 2s.
 
 ## 7. Test a Faulty Canary
 
@@ -150,7 +154,7 @@ The workflow:
 
 The automated deployment-script tests passed in GitHub Actions on December 10, 2026.
 
-**CI/CD verification:** GitHub Actions now runs real Nomad deployment, automatic rollback and failed-release detection tests in an isolated GitHub-hosted laboratory. Simulated deployment-script tests are retained. The GitHub-hosted environment is separate from the local WSL Nomad server. Main-branch published-image deployment remains unverified.
+**CI/CD verification:** GitHub Actions now runs real Nomad deployment, automatic rollback and failed-release detection tests in an isolated GitHub-hosted laboratory. Simulated deployment-script tests are retained. The GitHub-hosted environment is separate from the local WSL Nomad server. Main-branch published-image deployment was verified on 16 December 2026 using my Ubuntu VM.
 
 ## 11. Evidence and Acceptance Checklist
 
@@ -362,3 +366,51 @@ Both rollback methods were tested separately.
 
 Supervisor: Nyoman
 Final supervisor review: Pending
+
+
+## Updated Automatic Rollback Test - 22 December 2026
+
+I reduced the deployment progress deadline from five
+minutes to two minutes, the healthy deadline to 45
+seconds, and the HTTP health check interval to five
+seconds.
+
+I first deployed the updated settings using the
+currently running image. Both allocations were healthy.
+
+I then planned a deployment using an invalid image tag:
+
+`nomad job plan -var="image_tag=rollback-test-invalid-20261222" nomad/canary.nomad.hcl`
+
+The plan showed one canary and two existing allocations
+unchanged. I submitted the job using the check-index
+command provided by Nomad.
+
+### Recorded results
+
+- Stable job version: 7
+- Failed job version: 8
+- Recovery job version: 9
+- Failed deployment ID: 1880d6ea
+- Recovery deployment ID: 5de4227c
+- Failure detection: 120 seconds
+- Recovery after failure: 12 seconds
+- Total observed recovery time: 132 seconds
+- Final allocation health: 2/2 healthy
+
+The original image was restored automatically:
+
+`be537d5c6fe8eafc5bd294b4d9c9aefcecc0658a`
+
+I verified the result using:
+
+- `nomad job status nomad-canary-demo`
+- `nomad job inspect nomad-canary-demo`
+- `nomad job history nomad-canary-demo`
+
+Job version 9 was confirmed stable. No manual revert
+command was needed.
+
+This test verified rollback after an invalid image
+deployment. Continuous HTTP availability was not
+independently measured.
